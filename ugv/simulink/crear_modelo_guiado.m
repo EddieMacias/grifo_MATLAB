@@ -1,5 +1,5 @@
 function crear_modelo_guiado()
-%CREAR_MODELO_GUIADO  Crea ugv_guiado.slx: el UGV recorre una misión en AUTO.
+%CREAR_MODELO_GUIADO  Crea ugv_guiado.slx: guiado del UGV en LLA (MANUAL, HOLD, AUTO y RTL).
 %   >> startup_grifo
 %   >> crear_modelo_guiado
 %   Después pulsa Run, o ejecuta simular_guiado (dibuja la misión y calcula el error).
@@ -7,17 +7,22 @@ function crear_modelo_guiado()
 %   El guiado y el control son dos subsistemas separados (atómicos, discretos a 100 Hz), como
 %   guia_tick() y control() en la CPU0, para generar el C de cada uno por separado:
 %
+%   Modo, Radio ─────────┐
 %   Sensores ──medidas──▶ [Guiado] ──ref──▶ [Control] ──act──▶ Actuadores ──u──▶ Planta
-%      ▲                    ▲  misión, cfg     ▲  Gl, Gr, P                          │
+%      ▲  WP0           ▲ misión, Home, cfg  ▲  Gl, Gr, P                           │
 %      └──── ZOH 0.01 ◀──── Integrador ◀─────────────────────────────────────────────┘
 %
-%   · Guiado  (guiado_ugv.m):  medidas, WP, n_wp, cfg  → ref = [v_ref wl_ref wr_ref delta_ref
-%             psi_ref xte dist_wp kappa wp_actual completa]
+%   · Guiado  (guiado_ugv.m):  modo, medidas, rc, WP, n_wp, home, origen, cfg → ref = [v_ref
+%             wl_ref wr_ref delta_ref psi_ref xte dist_wp kappa wp_actual completa fuente_ref
+%             sombra_x sombra_y]. Pasa la misión y el GPS a Tierra plana respecto de WP0.
 %   · Control (control_ugv.m): ref, medidas, Gl, Gr, P → act = [pwm_l pwm_r (%) servo (µs)]
 %   · Sensores (sensores_ugv.m) y Actuadores son de la simulación: en la CPU0 son la lectura de
-%     encoders, GPS e IMU y escribir_pwm().
-%   La simulación se para sola al completar la misión (o a los 120 s).
-%   Usa del workspace: P, p, Gl, Gr, WP, n_wp, cfg y x0 (los crea startup_grifo).
+%     encoders, GPS e IMU y escribir_pwm(). Sensores da la posición en lat/lon a partir de WP0
+%     (origen): la planta arranca en WP0.
+%   · Modo (modo_sim) y Radio (rc_sim) vienen de escenario_guiado.m: 'auto', 'rtl' o 'manual'.
+%   En AUTO y RTL la simulación se para sola al terminar (o a los 120 s).
+%   Usa del workspace: P, p, Gl, Gr, WP, n_wp, origen, home, cfg, modo_sim, rc_sim y x0
+%   (los crea startup_grifo).
 
 mdl = 'ugv_guiado';
 carpeta = fileparts(mfilename('fullpath'));
@@ -28,19 +33,30 @@ rehash;
 new_system(mdl);
 
 % ------------------------------------------------------------------ Guiado y Control
-subsistema(mdl, 'Guiado', {'medidas', 'WP', 'n_wp', 'cfg'}, {'ref'}, ...
-    sprintf(['function [ref, est_n] = guiado(medidas, WP, n_wp, cfg, est, dt)\n' ...
-             '%% Guiado en AUTO (persecucion pura): ver ugv/guiado/guiado_ugv.m\n' ...
-             '[ref, est_n] = guiado_ugv(medidas(3:4), medidas(5), WP, n_wp, est, cfg, dt);\n']), ...
-    '[2;0;0;0]', [330 60 450 160]);
+subsistema(mdl, 'Guiado', {'modo', 'medidas', 'rc', 'WP', 'n_wp', 'home', 'origen', 'cfg'}, {'ref'}, ...
+    sprintf(['function [ref, est_n] = guiado(modo, medidas, rc, WP, n_wp, home, origen, cfg, est, dt)\n' ...
+             '%% Guiado MANUAL / HOLD / AUTO / RTL en LLA: ver ugv/guiado/guiado_ugv.m\n' ...
+             '[ref, est_n] = guiado_ugv(modo, medidas, rc, WP, n_wp, home, origen, est, cfg, dt);\n']), ...
+    '[2;0;0;0;-1;0;0;0]', [330 40 450 200]);
 subsistema(mdl, 'Control', {'ref', 'medidas', 'Gl', 'Gr', 'P'}, {'act'}, ...
     sprintf(['function [act, est_n] = control(ref, medidas, Gl, Gr, P, est, dt)\n' ...
              '%% PID de las ruedas y servo: ver ugv/control/control_ugv.m\n' ...
              '[act, est_n] = control_ugv(ref, medidas, est, Gl, Gr, P, dt);\n']), ...
     '[0;0;0;1;0;0;0;1]', [560 60 680 180]);
-constante(mdl, 'WP',     'WP',   [230 90 270 110]);
-constante(mdl, 'n_wp',   'n_wp', [230 115 270 135]);
-constante(mdl, 'cfg',    'cfg',  [230 140 270 160]);
+add_block('simulink/Sources/From Workspace', [mdl '/Modo'], 'VariableName', 'modo_sim', ...
+    'SampleTime', '0.01', 'Interpolate', 'off', 'Position', [210 20 280 45]);
+add_block('simulink/Sources/From Workspace', [mdl '/Radio'], 'VariableName', 'rc_sim', ...
+    'SampleTime', '0.01', 'Interpolate', 'off', 'Position', [210 220 280 245]);
+try
+    set_param([mdl '/Modo'],  'OutputAfterFinalValue', 'Holding final value');
+    set_param([mdl '/Radio'], 'OutputAfterFinalValue', 'Holding final value');
+catch
+end
+constante(mdl, 'WP',     'WP',     [230 90 270 110]);
+constante(mdl, 'n_wp',   'n_wp',   [230 115 270 135]);
+constante(mdl, 'home',   'home',   [230 140 270 160]);
+constante(mdl, 'origen_g', 'origen', [230 165 270 185]);
+constante(mdl, 'cfg',    'cfg',    [230 190 270 210]);
 constante(mdl, 'Gl',     'Gl',   [480 120 520 140]);
 constante(mdl, 'Gr',     'Gr',   [480 145 520 165]);
 constante(mdl, 'P_ctrl', 'P',    [480 170 520 190]);
@@ -57,24 +73,26 @@ add_block('simulink/Continuous/Integrator', [mdl '/Integrador'], 'Position', [10
 set_param([mdl '/Integrador'], 'InitialCondition', 'x0');
 add_block('simulink/Discrete/Zero-Order Hold', [mdl '/Muestreo'], 'SampleTime', '0.01', ...
     'Position', [600 300 640 330], 'Orientation', 'left');
-funcion(mdl, 'Sensores', sprintf(['function medidas = sensores(x, P, cpv, dt)\n' ...
-    '%% Encoders, GPS e IMU: ver ugv/modelos/sensores_ugv.m\n' ...
-    'medidas = sensores_ugv(x, P, cpv, dt);\n']), [100 60 200 160]);
+funcion(mdl, 'Sensores', sprintf(['function medidas = sensores(x, P, cpv, dt, origen)\n' ...
+    '%% Encoders, GPS (lat/lon desde WP0) e IMU: ver ugv/modelos/sensores_ugv.m\n' ...
+    'medidas = sensores_ugv(x, P, cpv, dt, origen);\n']), [100 60 200 180]);
 constante(mdl, 'P_sens', 'P',             [20 100 60 120]);
 constante(mdl, 'cpv',    'p.encoder_cpv', [20 125 60 145]);
 constante(mdl, 'dt',     '0.01',          [20 150 60 170]);
+constante(mdl, 'origen', 'origen',        [20 175 60 195]);
 
 % Monitor y fin de la misión
-funcion(mdl, 'Monitor', sprintf(['function [mon, fin] = monitor(ref, medidas, x)\n' ...
-    '%% [v_ref v psi_ref psi delta_ref delta_real xte dist_wp wp_actual completa]\n' ...
-    'mon = [ref(1); medidas(6); ref(5); medidas(5); ref(4); x(3) * 180 / pi; ref(6); ref(7); ref(9); ref(10)];\n' ...
-    'fin = double(ref(10) >= 0.5 && abs(medidas(6)) < 0.02);\n']), [560 400 660 480]);
+funcion(mdl, 'Monitor', sprintf(['function [mon, fin] = monitor(ref, medidas, x, modo)\n' ...
+    '%% [v_ref v psi_ref psi delta_ref delta_real xte dist_wp wp_actual completa modo sombra_x sombra_y]\n' ...
+    'mon = [ref(1); medidas(6); ref(5); medidas(5); ref(4); x(3) * 180 / pi; ref(6); ref(7); ref(9); ref(10); modo; ref(12); ref(13)];\n' ...
+    '%% Para al terminar AUTO o RTL (en MANUAL sigue hasta StopTime)\n' ...
+    'fin = double(modo ~= 0 && ref(10) >= 0.5 && abs(medidas(6)) < 0.02);\n']), [560 400 660 480]);
 add_block('simulink/Sinks/Stop Simulation', [mdl '/Fin_mision'], 'Position', [720 450 750 470]);
 add_block('simulink/Sinks/To Workspace', [mdl '/Salida'], 'VariableName', 'salida_sim', ...
     'SaveFormat', 'Timeseries', 'Position', [1010 170 1110 200]);
 add_block('simulink/Sinks/To Workspace', [mdl '/Registro'], 'VariableName', 'gnc_sim', ...
     'SaveFormat', 'Timeseries', 'Position', [720 390 820 420]);
-add_block('simulink/Signal Routing/Demux', [mdl '/MonDemux'], 'Outputs', '10', ...
+add_block('simulink/Signal Routing/Demux', [mdl '/MonDemux'], 'Outputs', '13', ...
     'Position', [720 500 725 720]);
 add_block('simulink/Signal Routing/Demux', [mdl '/SalDemux'], 'Outputs', '10', ...
     'Position', [1150 200 1155 440]);
@@ -85,12 +103,17 @@ add_block('simulink/Sinks/Scope', [mdl '/Error_transversal'], 'NumInputPorts', '
 add_block('simulink/Sinks/XY Graph', [mdl '/Trayectoria'], 'Position', [1250 300 1290 360]);
 
 % ------------------------------------------------------------------ Conexiones
-conectar(mdl, 'Sensores/1', 'Guiado/1', 'medidas');
+conectar(mdl, 'Modo/1', 'Guiado/1', 'modo');
+unir(mdl, 'Modo/1', 'Monitor/4');
+conectar(mdl, 'Sensores/1', 'Guiado/2', 'medidas');
 unir(mdl, 'Sensores/1', 'Control/2');
 unir(mdl, 'Sensores/1', 'Monitor/2');
-unir(mdl, 'WP/1', 'Guiado/2');
-unir(mdl, 'n_wp/1', 'Guiado/3');
-unir(mdl, 'cfg/1', 'Guiado/4');
+conectar(mdl, 'Radio/1', 'Guiado/3', 'rc: CH1 CH3 sentido perdida');
+unir(mdl, 'WP/1', 'Guiado/4');
+unir(mdl, 'n_wp/1', 'Guiado/5');
+unir(mdl, 'home/1', 'Guiado/6');
+unir(mdl, 'origen_g/1', 'Guiado/7');
+unir(mdl, 'cfg/1', 'Guiado/8');
 conectar(mdl, 'Guiado/1', 'Control/1', 'ref (guiado)');
 unir(mdl, 'Guiado/1', 'Monitor/1');
 unir(mdl, 'Gl/1', 'Control/3');
@@ -107,6 +130,7 @@ unir(mdl, 'Muestreo/1', 'Monitor/3');
 unir(mdl, 'P_sens/1', 'Sensores/2');
 unir(mdl, 'cpv/1', 'Sensores/3');
 unir(mdl, 'dt/1', 'Sensores/4');
+unir(mdl, 'origen/1', 'Sensores/5');
 conectar(mdl, 'Planta/2', 'Salida/1', 'salida');
 unir(mdl, 'Planta/2', 'SalDemux/1');
 conectar(mdl, 'Monitor/1', 'Registro/1', 'mon');
@@ -120,7 +144,7 @@ conectar(mdl, 'MonDemux/4', 'Rumbo/2', 'psi (°)');
 conectar(mdl, 'MonDemux/5', 'Angulo_ruedas/1', 'delta_ref (°)');
 conectar(mdl, 'MonDemux/6', 'Angulo_ruedas/2', 'delta real (°)');
 conectar(mdl, 'MonDemux/7', 'Error_transversal/1', 'xte (m, + derecha)');
-for k = 8:10, terminar(mdl, sprintf('MonDemux/%d', k), sprintf('T_mon%d', k)); end
+for k = 8:13, terminar(mdl, sprintf('MonDemux/%d', k), sprintf('T_mon%d', k)); end
 conectar(mdl, 'SalDemux/6', 'Trayectoria/1', 'este (m)');
 conectar(mdl, 'SalDemux/5', 'Trayectoria/2', 'norte (m)');
 for k = [1:4 7:10], terminar(mdl, sprintf('SalDemux/%d', k), sprintf('T_sal%d', k)); end
@@ -141,8 +165,9 @@ set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'ode4', 'FixedStep', '0.01'
 set_param(mdl, 'InitFcn', sprintf([ ...
     'if ~exist(''P'', ''var'') || ~exist(''p'', ''var''), [P, p] = parametros_ugv(); end\n' ...
     'if ~exist(''Gl'', ''var'') || ~exist(''Gr'', ''var''), [Gl, Gr] = ganancias_ugv(); end\n' ...
-    'if ~exist(''WP'', ''var'') || ~exist(''n_wp'', ''var''), [WP, n_wp] = mision_ejemplo(); end\n' ...
-    'if ~exist(''cfg'', ''var''), cfg = config_guiado(); end\n' ...
+    'if ~exist(''WP'', ''var'') || ~exist(''origen'', ''var'') || ~exist(''home'', ''var''), [WP, n_wp, origen, home] = mision_ejemplo(); end\n' ...
+    'if ~exist(''modo_sim'', ''var'') || ~exist(''rc_sim'', ''var''), [modo_sim, rc_sim] = escenario_guiado(); end\n' ...
+    'if ~exist(''cfg'', ''var'') || numel(cfg) < 13, cfg = config_guiado(); end\n' ...
     'if ~exist(''x0'', ''var''), x0 = zeros(6, 1); end\n']));
 try, Simulink.BlockDiagram.arrangeSystem(mdl); catch, end
 

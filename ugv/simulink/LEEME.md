@@ -94,18 +94,23 @@ Scopes: **Direccion_medida** (consigna y medida), **Angulo_ruedas** (δ pedido y
 - `P(8)` (BIAS) descentra el servo en la planta, pero no en el controlador: sirve para ver
   cuánto error deja un centro mal ajustado y si la integral lo corrige.
 
-## Guiado en AUTO (`ugv_guiado.slx`)
+## Guiado: MANUAL, AUTO y RTL (`ugv_guiado.slx`)
 
 ```matlab
 startup_grifo
-crear_modelo_guiado      % una vez
-simular_guiado           % misión 'cuadrado'; también mision = 'zigzag' u 'ocho'
+crear_modelo_guiado                    % una vez
+simular_guiado                         % AUTO, misión 'cuadrado'
+escenario = 'rtl';    simular_guiado   % AUTO 15 s y vuelta a Home
+escenario = 'manual'; simular_guiado   % la radio da la velocidad y la dirección
 ```
 
 El guiado y el control son **dos subsistemas atómicos separados**, como `guia_tick()` y
-`control()` en la CPU0: **Guiado** (persecución pura → `ref`: velocidades de rueda, δ_ref, ψ_ref…)
-y **Control** (PID de las ruedas → PWM; δ_ref directo al servo). **Sensores** y **Actuadores**
-son de la simulación (en la CPU0: lectura de encoders, GPS e IMU, y `escribir_pwm()`). La simulación se para
-sola al completar la misión. Scopes: **Velocidad**, **Rumbo**, **Angulo_ruedas**,
-**Error_transversal** y **Trayectoria**. `simular_guiado` dibuja además los waypoints con su
-radio de llegada y escribe el tiempo, la distancia final y el error transversal en recta.
+`control()` en la CPU0: **Guiado** (modo, radio, misión en lat/lon, Home y WP0 → `ref`:
+velocidades de rueda, δ_ref, ψ_ref, la sombra…) y **Control** (PID de las ruedas → PWM; δ_ref
+directo al servo). **Modo** y **Radio** leen `modo_sim` y `rc_sim` (`escenario_guiado.m`).
+**Sensores** y **Actuadores** son de la simulación (en la CPU0: lectura de encoders, GPS e IMU, y
+`escribir_pwm()`); Sensores da la posición en lat/lon a partir de WP0 (`origen`). En AUTO y RTL
+la simulación se para sola al terminar. Scopes: **Velocidad**, **Rumbo**, **Angulo_ruedas**,
+**Error_transversal** y **Trayectoria** (en m desde WP0). `simular_guiado` dibuja además los
+waypoints con su radio, Home, la sombra que persigue (migajas cada 0,5 s) y escribe el tiempo,
+la distancia final y el error transversal.
