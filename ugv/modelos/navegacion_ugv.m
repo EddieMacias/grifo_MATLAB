@@ -1,10 +1,11 @@
-function [nav, s] = navegacion_ugv(med, P, cfg_n, s, dt)
+function [nav, s] = navegacion_ugv(med, P, cfg_n, origen, s, dt)
 %NAVEGACION_UGV  Estima la posición, el rumbo y la velocidad del UGV a partir de los sensores.
 %#codegen
 %   med    medidas de sensores_ugv.m (12×1)
 %   P      parámetros (parametros_ugv.m)
-%   cfg_n  [MODO FUSTAU FUSVMIN FUSKBIAS] (config_navegacion.m)
-%   s      estado (10×1): navegacion_estado0() al empezar
+%   cfg_n  [MODO FUSTAU FUSVMIN FUSKBIAS EKF_...] (config_navegacion.m)
+%   origen WP0 = [lat lon alt]: origen de la Tierra plana del EKF
+%   s      estado (42×1): navegacion_estado0() al empezar
 %   nav    [wl; wr; lat; lon; psi; v; rumbo_valido; sesgo_gyro]  (lo que usan el guiado y el
 %          control: ruedas en rad/s, lat/lon en grados, psi en ° 0..360, v en m/s, sesgo en °/s)
 %
@@ -16,13 +17,18 @@ function [nav, s] = navegacion_ugv(med, P, cfg_n, s, dt)
 %       y sesgo ← sesgo − FUSKBIAS·e·dt, con e = cog − ψ. Arranca con el cog tras 3 épocas
 %       fiables que coinciden (±10°); parado 1 s, el sesgo se ajusta al giróscopo.
 %     · velocidad = media de los encoders.
-%   MODO 2: EKF (aún no: de momento hace lo mismo que el 1).
+%   MODO 2: EKF (ekf_navegacion.m), en Tierra plana respecto de WP0.
 
 radio = P(11) / 2;
 modo = round(cfg_n(1));
 v_enc = (med(1) + med(2)) / 2 * radio;
 if modo == 0
     nav = [med(1); med(2); med(9); med(10); med(11); med(12); 1; 0];
+    return;
+end
+
+if modo == 2
+    [nav, s] = ekf_navegacion(med, P, cfg_n, origen, s, dt);
     return;
 end
 
@@ -57,7 +63,7 @@ if med(7) >= 0.5
     end
 end
 
-s = [psi; sesgo; double(ini); nco; cog_ant; parado; med(3); med(4); v_enc; 0];
+s(1:10) = [psi; sesgo; double(ini); nco; cog_ant; parado; med(3); med(4); v_enc; 0];
 nav = [med(1); med(2); med(3); med(4); psi; v_enc; double(ini); sesgo];
 end
 

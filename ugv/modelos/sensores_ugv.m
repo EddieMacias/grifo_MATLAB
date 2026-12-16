@@ -15,8 +15,9 @@ function [med, s] = sensores_ugv(x, P, cfg_s, origen, s, dt)
 %           8 gz         giróscopo z, °/s (+ = giro horario, a la derecha), con sesgo y ruido
 %           9..12        la verdad (solo simulación): lat, lon, psi (°), v (m/s)
 %   El GPS lleva un error lento (Gauss-Markov: GPS_SIGMA, GPS_TAU) más ruido en cada época; la
-%   velocidad lleva ruido por eje, y el cog sale de ella (como en el receptor). Con IDEAL = 1
-%   todo es perfecto y a 100 Hz.
+%   velocidad lleva ruido por eje, y el cog sale de ella (como en el receptor). Entre
+%   GPS_CORTE_INI y GPS_CORTE_FIN no llegan épocas (corte de GPS). Con IDEAL = 1 todo es
+%   perfecto y a 100 Hz.
 
 NB = 50;
 ideal = cfg_s(1) >= 0.5;  cpv = cfg_s(2);
@@ -60,7 +61,9 @@ if ideal
     nueva = 1;
 else
     nper = max(1, round(1 / (cfg_s(3) * dt)));
-    if mod(cont, nper) == 0
+    t = cont * dt;
+    corte = numel(cfg_s) >= 14 && t >= cfg_s(13) && t < cfg_s(14);
+    if mod(cont, nper) == 0 && ~corte
         nueva = 1;
         d = min(max(round(cfg_s(4) / dt), 0), NB - 1);
         j = mod(idx - 1 - d, NB) + 1;                     % muestra de hace "retardo" s

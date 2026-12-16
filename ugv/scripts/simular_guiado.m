@@ -19,7 +19,9 @@
 %   Sensores y navegación:
 %   >> cfg_s(1) = 1;  simular_guiado             % sensores perfectos (como antes)
 %   >> cfg_s(5) = 2;  simular_guiado             % GPS peor: 2 m de error lento
+%   >> cfg_n(1) = 1;  simular_guiado             % navegación como la CPU0 hoy (sin EKF)
 %   >> cfg_n(1) = 0;  simular_guiado             % el guiado usa la verdad (sin estimador)
+%   >> cfg_s(13:14) = [20 30]; simular_guiado    % corte de GPS de 20 a 30 s
 %   Para volver a los valores por defecto: startup_grifo (o clear escenario mision home_ne)
 
 mdl = 'ugv_guiado';

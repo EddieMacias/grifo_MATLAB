@@ -111,8 +111,9 @@ directo al servo). **Modo** y **Radio** leen `modo_sim` y `rc_sim` (`escenario_g
 **Sensores** simula lo que miden los sensores reales (`sensores_ugv.m`, errores en
 `config_sensores.m`): GPS a 5 Hz con retardo y error lento + ruido, giróscopo con sesgo y ruido,
 encoders cuantizados; `cfg_s(1) = 1` los deja perfectos. **Navegacion** (`navegacion_ugv.m`,
-`config_navegacion.m`) estima posición, rumbo y velocidad: hoy como la CPU0 (GPS directo + rumbo
-complementario); `cfg_n(1) = 0` usa la verdad, y el EKF será `cfg_n(1) = 2`. **Actuadores** es
+`config_navegacion.m`) estima posición, rumbo y velocidad con un **EKF** de 5 estados
+(`ekf_navegacion.m`, por defecto); `cfg_n(1) = 1` lo hace como la CPU0 hoy (GPS directo + rumbo
+complementario) y `cfg_n(1) = 0` usa la verdad. `cfg_s(13:14) = [20 30]` simula un corte de GPS. **Actuadores** es
 `escribir_pwm()`. La planta arranca en WP0 (`origen`). En AUTO y RTL
 la simulación se para sola al terminar. Scopes: **Velocidad**, **Rumbo**, **Angulo_ruedas**,
 **Error_transversal**, **Error_navegacion** (posición y rumbo estimados contra la verdad) y

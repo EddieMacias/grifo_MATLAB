@@ -17,7 +17,10 @@ c.GPS_VEL_COG   = 0.3;     % m/s: por debajo, el GPS no da rumbo de avance (cog 
 c.GYRO_SESGO    = 0.5;     % °/s: sesgo del giróscopo z                                 cfg_s(10)
 c.GYRO_RUIDO    = 0.3;     % °/s: ruido del giróscopo en cada muestra (100 Hz)          cfg_s(11)
 c.SEMILLA       = 12345;   % del ruido: la misma semilla repite la misma simulación     cfg_s(12)
+c.GPS_CORTE_INI = 0;       % s: corte de GPS (sin épocas) desde aquí...                 cfg_s(13)
+c.GPS_CORTE_FIN = 0;       % s: ...hasta aquí. Iguales = sin corte                      cfg_s(14)
 
 cfg_s = [c.IDEAL c.ENCODER_CPV c.GPS_HZ c.GPS_RETARDO c.GPS_SIGMA c.GPS_TAU c.GPS_RUIDO ...
-         c.GPS_SIGMA_VEL c.GPS_VEL_COG c.GYRO_SESGO c.GYRO_RUIDO c.SEMILLA];
+         c.GPS_SIGMA_VEL c.GPS_VEL_COG c.GYRO_SESGO c.GYRO_RUIDO c.SEMILLA ...
+         c.GPS_CORTE_INI c.GPS_CORTE_FIN];
 end

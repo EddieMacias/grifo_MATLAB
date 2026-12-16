@@ -16,8 +16,8 @@ function crear_modelo_guiado()
 %             wl_ref wr_ref delta_ref psi_ref xte dist_wp kappa wp_actual completa fuente_ref
 %             sombra_x sombra_y]. Pasa la misión y el GPS a Tierra plana respecto de WP0.
 %   · Control (control_ugv.m): ref, medidas, Gl, Gr, P → act = [pwm_l pwm_r (%) servo (µs)]
-%   · Navegacion (navegacion_ugv.m): med, P, cfg_n → nav = [wl wr lat lon psi v rumbo_valido
-%     sesgo]. Hoy, como la CPU0 (GPS directo + rumbo complementario); después, el EKF.
+%   · Navegacion (navegacion_ugv.m): med, P, cfg_n, origen → nav = [wl wr lat lon psi v
+%     rumbo_valido sesgo]. cfg_n(1): 0 la verdad, 1 como la CPU0 hoy, 2 EKF (por defecto).
 %   · Sensores (sensores_ugv.m) y Actuadores son de la simulación: en la CPU0 son la lectura de
 %     encoders, GPS e IMU y escribir_pwm(). Sensores da el GPS a 5 Hz con retardo y error, el
 %     giróscopo con sesgo y ruido, y los encoders cuantizados (config_sensores.m); la planta
@@ -84,13 +84,14 @@ subsistema(mdl, 'Sensores', {'x', 'P', 'cfg_s', 'origen'}, {'med'}, ...
 constante(mdl, 'P_sens', 'P',      [-220 100 -180 120]);
 constante(mdl, 'cfg_s',  'cfg_s',  [-220 125 -180 145]);
 constante(mdl, 'origen', 'origen', [-220 150 -180 170]);
-subsistema(mdl, 'Navegacion', {'med', 'P', 'cfg_n'}, {'nav'}, ...
-    sprintf(['function [nav, est_n] = navegacion(med, P, cfg_n, est, dt)\n' ...
+subsistema(mdl, 'Navegacion', {'med', 'P', 'cfg_n', 'origen'}, {'nav'}, ...
+    sprintf(['function [nav, est_n] = navegacion(med, P, cfg_n, origen, est, dt)\n' ...
              '%% Posicion, rumbo y velocidad estimados: ver ugv/modelos/navegacion_ugv.m\n' ...
-             '[nav, est_n] = navegacion_ugv(med, P, cfg_n, est, dt);\n']), ...
+             '[nav, est_n] = navegacion_ugv(med, P, cfg_n, origen, est, dt);\n']), ...
     'navegacion_estado0()', [100 60 220 180]);
 constante(mdl, 'P_nav', 'P',     [40 120 70 140]);
 constante(mdl, 'cfg_n', 'cfg_n', [40 145 70 165]);
+constante(mdl, 'origen_n', 'origen', [40 170 70 190]);
 
 % Monitor y fin de la misión
 funcion(mdl, 'Monitor', sprintf(['function [mon, fin] = monitor(ref, medidas, x, modo, med)\n' ...
@@ -124,6 +125,7 @@ conectar(mdl, 'Sensores/1', 'Navegacion/1', 'med (sensores)');
 unir(mdl, 'Sensores/1', 'Monitor/5');
 unir(mdl, 'P_nav/1', 'Navegacion/2');
 unir(mdl, 'cfg_n/1', 'Navegacion/3');
+unir(mdl, 'origen_n/1', 'Navegacion/4');
 conectar(mdl, 'Navegacion/1', 'Guiado/2', 'nav');
 unir(mdl, 'Navegacion/1', 'Control/2');
 unir(mdl, 'Navegacion/1', 'Monitor/2');
