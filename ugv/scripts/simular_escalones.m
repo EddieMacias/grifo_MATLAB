@@ -12,9 +12,7 @@ load_system(mdl);
 set_param(mdl, 'StopTime', num2str(u_sim.Time(end)));
 out = sim(mdl);
 
-S = out.salida_sim;
-t = S.Time;
-Y = reshape(S.Data, numel(t), []);       % columnas: v_izq v_der v omega x y psi delta w_izq w_der
+[t, Y] = serie_a_matriz(out.salida_sim);       % columnas: v_izq v_der v omega x y psi delta w_izq w_der
 
 fprintf('Velocidad a 600 ‰: %.3f m/s · ángulo con 1700 µs: %.1f° · marcha atrás: %.3f m/s\n', ...
         Y(find(t >= 1.95, 1), 3), Y(find(t >= 4.95, 1), 8) * 180 / pi, Y(find(t >= 9.95, 1), 3));

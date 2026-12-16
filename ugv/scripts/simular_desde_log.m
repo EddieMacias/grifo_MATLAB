@@ -21,9 +21,7 @@ load_system(mdl);
 set_param(mdl, 'StopTime', num2str(u_sim.Time(end)));
 out = sim(mdl);
 
-S = out.salida_sim;
-t = S.Time;
-Y = reshape(S.Data, numel(t), []);       % v_izq v_der v omega x y psi delta w_izq w_der
+[t, Y] = serie_a_matriz(out.salida_sim);       % v_izq v_der v omega x y psi delta w_izq w_der
 psi_sim = Y(:, 7) * 180 / pi;
 
 % Error RMS de cada magnitud (en la rejilla del log)
