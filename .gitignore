@@ -1,0 +1,21 @@
+# Simulink / MATLAB: archivos temporales y generados
+slprj/
+*.slxc
+*.mexa64
+*.mexw64
+*.mexmaci64
+*.mexmaca64
+*_ert_rtw/
+*_grt_rtw/
+*_rtw/
+codegen/
+*.asv
+*.autosave
+*.slx.r20*
+*.mat.bak
+octave-workspace
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
