@@ -7,8 +7,9 @@ function crear_modelo_ugv()
 %             → Integrador (6 estados, condición inicial x0) → realimentado a Planta
 %             Planta.salida → Salida (To Workspace, salida_sim)
 %   Solver:   paso fijo, ode4 (Runge-Kutta), 0.01 s = 100 Hz, como el bucle de la CPU0.
-%   Necesita en el workspace base: u_sim (timeseries de 6 columnas), P y x0.
-%   Los crean simular_escalones.m y simular_desde_log.m.
+%   Usa del workspace base: u_sim (timeseries de 6 columnas), P y x0. Los crean
+%   simular_escalones.m y simular_desde_log.m; si pulsas Run sin ellos, el InitFcn del
+%   modelo crea los de la prueba de escalones.
 
 mdl = 'ugv_planta';
 carpeta = fileparts(mfilename('fullpath'));
@@ -45,6 +46,11 @@ add_line(mdl, 'Planta/2',     'Salida/1', 'autorouting', 'on');
 % --- Solver: paso fijo a 100 Hz ---
 set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'ode4', 'FixedStep', '0.01', ...
           'StopTime', '12', 'ReturnWorkspaceOutputs', 'on');
+
+% --- Al pulsar Run: si faltan P, u_sim o x0 en el workspace, crea los de la prueba de escalones ---
+set_param(mdl, 'InitFcn', sprintf(['if ~exist(''P'', ''var''), P = parametros_ugv(); end\n' ...
+    'if ~exist(''u_sim'', ''var''), u_sim = entradas_escalones(); end\n' ...
+    'if ~exist(''x0'', ''var''), x0 = zeros(6, 1); end\n']));
 
 save_system(mdl, fullfile(carpeta, [mdl '.slx']));
 open_system(mdl);
