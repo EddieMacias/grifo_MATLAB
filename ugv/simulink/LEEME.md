@@ -11,6 +11,11 @@ crear_modelo_ugv          % crea y abre ugv_planta.slx en esta carpeta
 (MATLAB Function que llama a `modelo_rover`) → **Integrador** (6 estados, condición inicial `x0`),
 realimentado a la Planta. La salida de 10 señales va a **Salida** (`salida_sim`).
 
+Al pulsar **Run** se abren solos los scopes **Velocidad** (v_izq, v_der, v), **Ruedas** (rad/s) y
+**Direccion_y_rumbo** (δ y ψ en grados). La trayectoria está en el bloque **Trayectoria**
+(XY Graph: este en X, norte en Y); en las versiones recientes de MATLAB haz doble clic en él si
+no se abre solo.
+
 ## Solver: paso fijo, ode4, 0.01 s (100 Hz)
 
 *Modeling → Model Settings* (Ctrl+E) → **Solver**:
