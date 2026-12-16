@@ -37,6 +37,9 @@ grifo_MATLAB/
    ```matlab
    startup_grifo
    prueba_modelo_rover          % simula 12 s y dibuja velocidad, dirección, rumbo y trayectoria
+   crear_modelo_ugv             % crea ugv_planta.slx (paso fijo ode4, 0.01 s = 100 Hz)
+   simular_escalones            % la misma prueba en Simulink
+   simular_desde_log            % reproduce un log del rover y compara modelo vs medido
    log = leer_log_gu('datos/ejemplos/log_ugv_ejemplo.txt');
    plot(log.CTL.t, log.CTL.v_ref, log.CTL.t, log.CTL.v); grid on; legend('v\_ref', 'v')
    ```

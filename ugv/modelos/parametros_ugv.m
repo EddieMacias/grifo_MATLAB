@@ -18,7 +18,8 @@ p.servo_travel_us  = 500;     % µs      1000..2000 µs alrededor de 1500
 p.Ts               = 0.01;    % s       sin uso en el modelo (se mantiene el índice)
 p.diametro_rueda   = 0.11;    % m       [RADIORUEDA] = 0.055
 p.pwm_muerto       = 80;      % ‰       estimado: PWM mínimo con el que arranca la rueda
-p.V_nom            = 12;      % V       voltaje nominal de los motores [MOTORVNOM]
+p.V_nom            = 12;      % V       voltaje nominal de los motores (12 V)
+p.MOTORVNOM        = 0;       % V       compensación de la CPU0: 0 = apagada (motores por el LM2596)
 
 % Geometría que el modelo no usa (para el diferencial y las gráficas)
 p.via              = 0.233;   % m       [VIA]

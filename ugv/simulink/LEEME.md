@@ -1,18 +1,47 @@
-# ugv/simulink · Planta en Simulink
+# ugv/simulink · Planta en Simulink a 100 Hz
 
-Cómo montar `modelo_rover.m` en un modelo `.slx`:
+## Crear el modelo (una vez)
 
-1. Bloque **MATLAB Function** con este cuerpo:
-   ```matlab
-   function [destado, salida] = planta(u, estado, P)
-   [destado, salida] = modelo_rover(u, estado, P);
-   ```
-   Entradas: `u` (6×1), `estado` (6×1), `P` (13×1, desde un bloque Constant con `parametros_ugv()`).
-2. **Integrator** de 6 estados: `destado` → Integrator → `estado`, realimentado a la entrada `estado`.
-   Condición inicial `[0; 0; 0; 0; 0; psi0]`.
-3. **Solver:** paso fijo `ode4` a 1 ms para la planta. El control va a **100 Hz** (sample time 0,01),
-   como el bucle de la CPU0, con un Zero-Order Hold en los PWM.
-4. `salida(9:10)` (velocidad de las ruedas, rad/s) es lo que miden los encoders: es la
-   realimentación de los PID de rueda.
+```matlab
+startup_grifo
+crear_modelo_ugv          % crea y abre ugv_planta.slx en esta carpeta
+```
 
-Guarda aquí los `.slx` (por ejemplo `ugv_lazo_cerrado.slx`). Los temporales no se suben (`.gitignore`).
+`ugv_planta.slx`: **Entradas** (From Workspace `u_sim`, sin interpolar, 0.01 s) → **Planta**
+(MATLAB Function que llama a `modelo_rover`) → **Integrador** (6 estados, condición inicial `x0`),
+realimentado a la Planta. La salida de 10 señales va a **Salida** (`salida_sim`).
+
+## Solver: paso fijo, ode4, 0.01 s (100 Hz)
+
+*Modeling → Model Settings* (Ctrl+E) → **Solver**:
+
+| Campo | Valor | Por qué |
+|---|---|---|
+| Type | **Fixed-step** | La CPU0 trabaja a paso fijo y la generación de código (Embedded Coder) lo exige |
+| Solver | **ode4 (Runge-Kutta)** | Preciso con 0.01 s: las constantes de tiempo más rápidas son 0.05 s (servo) y 0.025 s (freno) |
+| Fixed-step size | **0.01** | 100 Hz, el ritmo del bucle de control de la CPU0 |
+
+`crear_modelo_ugv` ya lo deja así. **ode45 no sirve para esto:** es de paso variable (elige él
+los pasos), así que no reproduce el muestreo de 100 Hz y no se puede generar código con él.
+Para analizar solo la planta da resultados parecidos, pero usa ode4.
+
+Si más adelante quieres la planta más fina que el control: paso fijo de 0.001 s y el
+controlador en un subsistema con *Sample time* 0.01 (multirate).
+
+## Simular
+
+```matlab
+simular_escalones                                   % 12 s de escalones (recto, giro, freno, atrás)
+
+archivo = 'D:\logs\LOG_0007.TXT';                   % un log de la SD del rover
+t_ini = 30;  t_fin = 90;                            % opcional: solo un tramo (s del log)
+simular_desde_log                                   % mismas entradas que el rover; compara con lo medido
+```
+
+`simular_desde_log` le da al modelo **los PWM y pulsos de servo que escribió la CPU0**
+(`$GURUE u_l/u_r`, `$GUCTL pwm_servo`, `$GUBAT`) y compara su respuesta con lo que **midió el
+rover** (encoders, velocidad, rumbo fusionado y GPS), con el error RMS de cada magnitud. Así se
+ajustan los parámetros de `parametros_ugv.m` hasta que el modelo se parezca al UGV real.
+
+El log de `datos/ejemplos/` es **sintético**: sirve para comprobar que todo corre, pero no se
+parece a la física real del UGV (no esperes que coincidan las curvas).
