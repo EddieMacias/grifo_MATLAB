@@ -93,3 +93,17 @@ Scopes: **Direccion_medida** (consigna y medida), **Angulo_ruedas** (δ pedido y
   será el rumbo fusionado, con su ruido y sus correcciones.
 - `P(8)` (BIAS) descentra el servo en la planta, pero no en el controlador: sirve para ver
   cuánto error deja un centro mal ajustado y si la integral lo corrige.
+
+## Guiado en AUTO (`ugv_guiado.slx`)
+
+```matlab
+startup_grifo
+crear_modelo_guiado      % una vez
+simular_guiado           % misión 'cuadrado'; también mision = 'zigzag' u 'ocho'
+```
+
+El bloque **GNC** hace lo que la CPU0 en AUTO cada 10 ms: guiado (persecución pura) →
+referencias de rueda → PID de las ruedas; el δ_ref va directo al servo. La simulación se para
+sola al completar la misión. Scopes: **Velocidad**, **Rumbo**, **Angulo_ruedas**,
+**Error_transversal** y **Trayectoria**. `simular_guiado` dibuja además los waypoints con su
+radio de llegada y escribe el tiempo, la distancia final y el error transversal en recta.
