@@ -4,9 +4,13 @@
 |---|---|
 | `pid_rueda.m` | Un paso del PID (ICD 4.10): derivada sobre la medida filtrada a 20 rad/s, anti-windup por recorte |
 | `controlador_ruedas.m` | Los dos PID de las ruedas, con la interfaz de la CPU0 (rad/s → % de PWM) |
-| `ganancias_ugv.m` | Ganancias por defecto de la CPU0 (`PIDLKP`… de `config_cpu0.c`) |
+| `pid_direccion.m` | PID de dirección (`DIR*`): error de rumbo por el camino corto (−180..180), salida en ° de rueda |
+| `delta_a_servo.m` | Ángulo de rueda → pulso del servo, con escala distinta a cada lado (`ANGULOIZQ`, `ANGULODER`) |
+| `controlador_ugv.m` | Prueba de dirección completa: PID de ruedas (velocidad de avance) + PID de dirección → servo |
+| `ganancias_ugv.m` | Ganancias por defecto de la CPU0 (`PIDLKP`, `DIRKP`… de `config_cpu0.c`) |
 
-Se simulan en lazo cerrado con `ugv/simulink/crear_modelo_pid_ruedas.m` y `simular_pid_ruedas`.
+Se simulan en lazo cerrado con `crear_modelo_pid_ruedas` / `simular_pid_ruedas` y
+`crear_modelo_pid_direccion` / `simular_pid_direccion` (carpeta `ugv/simulink`).
 
 El PID que diseñes aquí se genera en C (Simulink Coder / Embedded Coder, target `ert.tlc`) y se
 llama desde `control()` en `GRIFO_Zynq/sdk/src/cpu0/main_cpu0.c`, **a 100 Hz**.

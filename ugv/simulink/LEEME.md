@@ -73,3 +73,23 @@ También puedes pulsar **Run** en el modelo: se abren los scopes **Rueda_izq**, 
   rueda derecha frena con 1 m/s² de 6 a 7 s.
 - **Ganancias:** `Gl`, `Gr` = `[kp ki kd imax omax]`, por defecto las de la CPU0
   (`ganancias_ugv.m`). Cámbialas en el workspace y vuelve a simular.
+
+## PID de dirección (`ugv_pid_direccion.slx`)
+
+```matlab
+startup_grifo
+crear_modelo_pid_direccion   % una vez
+simular_pid_direccion        % 20 s: escalones a la derecha, vuelta a 0 y a la izquierda
+```
+
+Es la prueba `UGV_STEERING` de la pestaña Sintonización: los PID de las ruedas mantienen la
+velocidad de avance (`v_avance`, 1 m/s por defecto) y el PID de dirección mueve el servo.
+Scopes: **Direccion_medida** (consigna y medida), **Angulo_ruedas** (δ pedido y real),
+**Servo** (µs), **Velocidad** y **Trayectoria**.
+
+- `dir_var` (DIRVARIABLE): 0 rumbo (±90°), 1 guiñada (±30 °/s), 2 ángulo de ruedas (±15°).
+  Cámbialo y vuelve a ejecutar `simular_pid_direccion` (crea la consigna adecuada).
+- El rumbo de la simulación es el **real**, sin el estimador IMU + GPS: en el UGV la medida
+  será el rumbo fusionado, con su ruido y sus correcciones.
+- `P(8)` (BIAS) descentra el servo en la planta, pero no en el controlador: sirve para ver
+  cuánto error deja un centro mal ajustado y si la integral lo corrige.

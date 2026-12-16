@@ -1,5 +1,5 @@
 function [u, s] = pid_rueda(ref, med, s, g, dt)
-%PID_RUEDA  Un paso del PID de velocidad de una rueda (ICD 4.10), a 100 Hz.
+%PID_RUEDA  Un paso del PID del ICD 4.10, a 100 Hz (ruedas; también lo usa pid_direccion.m).
 %#codegen
 %   [u, s] = pid_rueda(ref, med, s, g, dt)
 %   ref, med  velocidad de referencia y medida de la rueda, en m/s
