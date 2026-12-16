@@ -15,6 +15,10 @@ function crear_modelo_ugv()
 mdl = 'ugv_planta';
 carpeta = fileparts(mfilename('fullpath'));
 if bdIsLoaded(mdl), close_system(mdl, 0); end
+% El .slx se genera con este script: se borra el anterior para que no haya dos con el mismo nombre
+archivo = fullfile(carpeta, [mdl '.slx']);
+if exist(archivo, 'file'), delete(archivo); end
+rehash;
 new_system(mdl);
 
 % --- Bloques ---
