@@ -50,3 +50,26 @@ ajustan los parámetros de `parametros_ugv.m` hasta que el modelo se parezca al 
 
 El log de `datos/ejemplos/` es **sintético**: sirve para comprobar que todo corre, pero no se
 parece a la física real del UGV (no esperes que coincidan las curvas).
+
+## PID de las ruedas en lazo cerrado (`ugv_pid_ruedas.slx`)
+
+```matlab
+startup_grifo
+crear_modelo_pid_ruedas   % una vez: crea y abre ugv_pid_ruedas.slx
+simular_pid_ruedas        % simula 14 s, escribe las métricas y dibuja referencia, medida y PWM
+```
+
+También puedes pulsar **Run** en el modelo: se abren los scopes **Rueda_izq**, **Rueda_der**
+(referencia y medida, rad/s), **PWM** (%) y **Velocidad** (m/s).
+
+- **Controlador** (discreto, 100 Hz): `controlador_ruedas` → dos `pid_rueda` con la forma del
+  ICD 4.10, la misma del simulador de la pestaña Sintonización de GRIFO. Recibe rad/s (como la
+  CPU0) pero el PID trabaja en m/s de rueda, para que `PIDLKP = 60` signifique lo mismo en GRIFO,
+  en Simulink y en la Zynq.
+- **Encoder:** la medida sale del estado del Integrador (sin lazo algebraico), pasa por un ZOH de
+  0.01 s y se cuantiza con `p.encoder_cpv` (≈ 0.93 rad/s por cuenta a 100 Hz). Para verla sin
+  cuantizar: `p.encoder_cpv = 0`.
+- **Consignas** (`ref_sim`, `referencias_ruedas.m`): 1.0 m/s, 2.0 m/s, −0.8 m/s y parado; la
+  rueda derecha frena con 1 m/s² de 6 a 7 s.
+- **Ganancias:** `Gl`, `Gr` = `[kp ki kd imax omax]`, por defecto las de la CPU0
+  (`ganancias_ugv.m`). Cámbialas en el workspace y vuelve a simular.

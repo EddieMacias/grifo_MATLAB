@@ -1,5 +1,13 @@
 # ugv/control · Controladores → código C para la CPU0
 
+| Archivo | Qué es |
+|---|---|
+| `pid_rueda.m` | Un paso del PID (ICD 4.10): derivada sobre la medida filtrada a 20 rad/s, anti-windup por recorte |
+| `controlador_ruedas.m` | Los dos PID de las ruedas, con la interfaz de la CPU0 (rad/s → % de PWM) |
+| `ganancias_ugv.m` | Ganancias por defecto de la CPU0 (`PIDLKP`… de `config_cpu0.c`) |
+
+Se simulan en lazo cerrado con `ugv/simulink/crear_modelo_pid_ruedas.m` y `simular_pid_ruedas`.
+
 El PID que diseñes aquí se genera en C (Simulink Coder / Embedded Coder, target `ert.tlc`) y se
 llama desde `control()` en `GRIFO_Zynq/sdk/src/cpu0/main_cpu0.c`, **a 100 Hz**.
 

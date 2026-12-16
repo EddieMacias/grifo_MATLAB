@@ -5,6 +5,9 @@
 %        P, p   parámetros del UGV (parametros_ugv.m)
 %        u_sim  entradas de la prueba de escalones (12 s a 100 Hz, entradas_escalones.m)
 %        x0     estado inicial (parado en el origen, mirando al norte)
+%      y los de ugv_pid_ruedas.slx:
+%        Gl, Gr  ganancias de los PID de las ruedas (ganancias_ugv.m, valores de la CPU0)
+%        ref_sim consignas de velocidad de las ruedas (14 s a 100 Hz, referencias_ruedas.m)
 %   Para otras entradas, cambia u_sim y x0 después (ver ugv/simulink/LEEME.md).
 
 raiz = fileparts(mfilename('fullpath'));
@@ -17,7 +20,10 @@ addpath(fullfile(raiz, 'ugv', 'simulink'));
 [P, p] = parametros_ugv();
 u_sim  = entradas_escalones();
 x0     = zeros(6, 1);
+[Gl, Gr] = ganancias_ugv();
+ref_sim  = referencias_ruedas(P(11) / 2);
 
 fprintf('grifo_MATLAB listo (%s)\n', raiz);
 fprintf('Workspace: P y p (parámetros del UGV), u_sim (escalones, %.0f s a 100 Hz) y x0\n', u_sim.Time(end));
+fprintf('           Gl y Gr (PID de las ruedas) y ref_sim (consignas, %.0f s)\n', ref_sim.Time(end));
 clear raiz
