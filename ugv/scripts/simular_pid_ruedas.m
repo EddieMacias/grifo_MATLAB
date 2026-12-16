@@ -4,7 +4,7 @@
 %   >> crear_modelo_pid_ruedas      % una vez
 %   >> simular_pid_ruedas
 %   Para probar otras ganancias, cámbialas antes, por ejemplo:
-%   >> Gl(4) = 100; Gr(4) = 100;     % PIDLIMAX y PIDRIMAX = 100 %
+%   >> Gl(4) = 50; Gr(4) = 50;       % PIDLIMAX y PIDRIMAX = 50 % (el valor anterior: no llega a 2 m/s)
 %   >> simular_pid_ruedas
 
 mdl = 'ugv_pid_ruedas';

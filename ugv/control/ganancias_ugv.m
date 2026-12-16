@@ -8,8 +8,8 @@ function [Gl, Gr, g] = ganancias_ugv()
 %   kp en % por m/s, ki en % por m, kd en %·s/m; imax y omax en % de PWM.
 %   Para probar otras: cambia Gl o Gr en el workspace y pulsa Run.
 
-g.PIDLKP = 60;  g.PIDLKI = 300;  g.PIDLKD = 0;  g.PIDLIMAX = 50;  g.PIDLOMAX = 100;
-g.PIDRKP = 60;  g.PIDRKI = 300;  g.PIDRKD = 0;  g.PIDRIMAX = 50;  g.PIDROMAX = 100;
+g.PIDLKP = 60;  g.PIDLKI = 300;  g.PIDLKD = 0;  g.PIDLIMAX = 100; g.PIDLOMAX = 100;
+g.PIDRKP = 60;  g.PIDRKI = 300;  g.PIDRKD = 0;  g.PIDRIMAX = 100; g.PIDROMAX = 100;
 
 Gl = [g.PIDLKP g.PIDLKI g.PIDLKD g.PIDLIMAX g.PIDLOMAX];
 Gr = [g.PIDRKP g.PIDRKI g.PIDRKD g.PIDRIMAX g.PIDROMAX];
