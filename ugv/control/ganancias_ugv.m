@@ -14,7 +14,7 @@ function [Gl, Gr, Gd, dir_var, g] = ganancias_ugv()
 
 g.PIDLKP = 60;  g.PIDLKI = 300;  g.PIDLKD = 0;  g.PIDLIMAX = 100; g.PIDLOMAX = 100;
 g.PIDRKP = 60;  g.PIDRKI = 300;  g.PIDRKD = 0;  g.PIDRIMAX = 100; g.PIDROMAX = 100;
-g.DIRKP  = 1.5; g.DIRKI  = 0.2;  g.DIRKD  = 0.1; g.DIRIMAX = 10;  g.DIROMAX  = 30;
+g.DIRKP  = 1.5; g.DIRKI  = 0.5;  g.DIRKD  = 0.1; g.DIRIMAX = 3;   g.DIROMAX  = 30;
 g.DIRVARIABLE = 0;
 
 Gl = [g.PIDLKP g.PIDLKI g.PIDLKD g.PIDLIMAX g.PIDLOMAX];

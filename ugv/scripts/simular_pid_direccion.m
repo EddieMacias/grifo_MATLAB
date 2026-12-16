@@ -4,7 +4,7 @@
 %   >> crear_modelo_pid_direccion   % una vez
 %   >> simular_pid_direccion
 %   Para probar otras ganancias o variables, cámbialas antes, por ejemplo:
-%   >> Gd = [1.5 0.2 0.1 2 30];     % DIRIMAX = 2°
+%   >> Gd = [1.5 0.2 0.1 10 30];    % los valores anteriores (DIRKI 0.2, DIRIMAX 10°)
 %   >> dir_var = 2;                 % lazo de ángulo de ruedas
 %   >> P(8) = 40;                   % servo descentrado 40 µs (BIAS mal ajustado)
 %   >> simular_pid_direccion
