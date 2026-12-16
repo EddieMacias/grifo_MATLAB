@@ -7,6 +7,7 @@
 %   >> cfg(8) = 3;       simular_guiado          % LOOKAHEAD = 3 m
 %   >> cfg(9) = 1.5;     simular_guiado          % VELCRUCERO = 1.5 m/s
 %   >> cfg(11) = 1;      simular_guiado          % diferencial electrónico encendido
+%   >> P(15) = 0.5;      simular_guiado          % más acople entre las ruedas (p.acople_traccion)
 
 mdl = 'ugv_guiado';
 if ~exist('P', 'var') || ~exist('p', 'var'), [P, p] = parametros_ugv(); end
@@ -46,7 +47,8 @@ end
 if any(recta)
     fprintf('Error transversal en recta: máx %.2f m · RMS %.2f m\n', max(abs(xte(recta))), sqrt(mean(xte(recta).^2)));
 end
-fprintf('Error transversal máximo (incluye las esquinas): %.2f m\n', max(abs(xte)));
+fprintf('Error transversal máximo (incluye las esquinas): %.2f m · RMS de todo el recorrido %.2f m\n', ...
+    max(abs(xte)), sqrt(mean(xte.^2)));
 
 figure('Name', 'Guiado', 'Color', 'w');
 subplot(2, 2, [1 3]); hold on; grid on; axis equal;

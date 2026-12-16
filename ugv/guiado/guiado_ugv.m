@@ -7,19 +7,23 @@ function [ref, g] = guiado_ugv(pos, psi, WP, n_wp, g, cfg, dt)
 %   WP     misión (N×3): [norte este radio_llegada] en m; WP(1,:) es Home / el punto de salida.
 %          radio_llegada = 0 → RADIOWP
 %   n_wp   número de waypoints válidos de WP
-%   g      estado del guiado (3×1): [k (tramo WP(k-1)→WP(k)); v_ant; completa]. Al empezar [2; 0; 0]
+%   g      estado del guiado (4×1): [k (tramo WP(k-1)→WP(k)); v_ant; completa; delta_est].
+%          Al empezar [2; 0; 0; 0]
 %   cfg    [VELMAX RADIORUEDA BATALLA VIA ACELMAX FRENADOMAX ANGULOMAX LOOKAHEAD VELCRUCERO
-%           RADIOWP DIFERENCIAL]   (ver config_guiado.m)
+%           RADIOWP DIFERENCIAL VELSERVO]   (ver config_guiado.m)
 %   ref    [v_ref; wl_ref; wr_ref; delta_ref; psi_ref; xte; dist_wp; kappa; wp_actual; completa]
 %          v_ref m/s · wl/wr_ref rad/s · delta_ref y psi_ref ° · xte m (+ = a la derecha del tramo)
 %          dist_wp m · kappa 1/m · wp_actual (índice de MATLAB, 1 = Home) · completa 0/1
 %   Llega a un waypoint dentro de su radio o al pasarlo de largo; tras el último, se para.
+%   Diferencial electrónico (DIFERENCIAL = 1): en las curvas sube la rueda exterior y baja la
+%   interior, k = VIA·tan(δ)/(2·BATALLA). Usa el δ que el servo ya alcanzó (estimado con
+%   VELSERVO), no el pedido, para no adelantarse al servo (ICD 10.4).
 
 vmax = cfg(1);  radio_r = cfg(2);  L = max(cfg(3), 0.01);  via = cfg(4);
 acel = cfg(5);  frenado = cfg(6);  ang_max = cfg(7);  Ld = max(cfg(8), 0.2);
-v_cru = cfg(9); radio_def = cfg(10); diferencial = cfg(11) >= 0.5;
+v_cru = cfg(9); radio_def = cfg(10); diferencial = cfg(11) >= 0.5;  vel_servo = cfg(12);
 
-k = round(g(1));  v_ant = g(2);  completa = g(3) >= 0.5;
+k = round(g(1));  v_ant = g(2);  completa = g(3) >= 0.5;  delta_est = g(4);
 v_obj = 0;  delta = 0;  kappa = 0;  psi_ref = psi;  xte = 0;  dist = 0;
 
 if ~completa && n_wp >= 2
@@ -48,13 +52,14 @@ end
 
 % Dirección y diferencial electrónico (δ > 0 a la derecha: la izquierda es la exterior)
 delta = min(max(delta, -ang_max), ang_max);
+delta_est = delta_est + min(max(delta - delta_est, -vel_servo * dt), vel_servo * dt);
 kd = 0;
-if diferencial, kd = via * tand(delta) / (2 * L); end
+if diferencial, kd = via * tand(delta_est) / (2 * L); end
 vl = v * (1 + kd);  vr = v * (1 - kd);
 m = max(abs(vl), abs(vr));
 if m > vmax, vl = vl * vmax / m;  vr = vr * vmax / m; end
 
-g = [k; v; double(completa)];
+g = [k; v; double(completa); delta_est];
 ref = [v; vl / radio_r; vr / radio_r; delta; psi_ref; xte; dist; kappa; k; double(completa)];
 end
 

@@ -9,7 +9,7 @@ function [destado, salida] = modelo_rover(u, estado, P)
 %            V_bat = voltaje que llega al MDD10A, en V (0 = usar V_nom).
 %   estado = [v_izq; v_der; delta; x; y; psi]
 %            m/s, m/s, rad (+ = derecha), m (norte), m (este), rad (horario desde el norte)
-%   P      = ver parametros_ugv.m (13 valores)
+%   P      = ver parametros_ugv.m (16 valores)
 %
 % Salidas
 %   destado = derivadas de estado, para un bloque Integrator (o integración en un script)
@@ -20,6 +20,15 @@ function [destado, salida] = modelo_rover(u, estado, P)
 % muerta y escalada por el voltaje); el servo es de primer orden con límite de velocidad y
 % ángulos máximos distintos a cada lado; el movimiento es la cinemática de bicicleta con la
 % velocidad media del eje trasero. Sin deslizamiento lateral (válido por debajo de ~3 m/s).
+%
+% Acople entre las ruedas traseras (diferencial): en una curva cada rueda debería girar a
+%   v_izq_cin = v + omega·VIA/2,  v_der_cin = v − omega·VIA/2.
+% Si los motores no las llevan a esas velocidades, las ruedas arrastran:
+%   · la diferencia de velocidad empuja el giro: omega = (1−c)·v/L·tan(δ) + c·(v_izq−v_der)/VIA
+%     (c = acople_traccion; con las dos ruedas iguales el UGV gira menos de lo que pide el servo)
+%   · y el suelo frena o acelera cada rueda hacia su velocidad cinemática (k_arrastre, 1/s),
+%     una carga que el PID de cada motor tiene que vencer.
+% Con acople_traccion = 0 y k_arrastre = 0 vuelve a ser la bicicleta pura.
 
 PWM_MAX      = 1000.0;
 SERVO_MIN_US = 1000.0;
@@ -40,6 +49,9 @@ servo_travel_us = max(P(9), 1.0);
 radio_rueda     = max(P(11), 0.001) / 2.0;
 pwm_muerto      = min(max(P(12), 0.0), PWM_MAX - 1.0);
 V_nom           = max(P(13), 0.1);
+via             = max(P(14), 0.01);
+acople          = min(max(P(15), 0.0), 1.0);
+k_arrastre      = max(P(16), 0.0);
 
 % Voltaje: la velocidad sin carga del motor es proporcional a su voltaje
 if u(6) > 0.0
@@ -58,6 +70,14 @@ a_freno_der = max(u(5), 0.0);
 dv_izq = (v_izq_obj - estado(1)) / tau_motor - a_freno_izq * tanh(estado(1) / V_FRENO);
 dv_der = (v_der_obj - estado(2)) / tau_motor - a_freno_der * tanh(estado(2) / V_FRENO);
 
+% Giro: Ackermann (servo) + diferencia de velocidad de las ruedas traseras
+v     = (estado(1) + estado(2)) / 2.0;
+omega = (1.0 - acople) * (v / L) * tan(estado(3)) + acople * (estado(1) - estado(2)) / via;
+
+% Arrastre: el suelo lleva cada rueda hacia la velocidad que le toca en esa curva
+dv_izq = dv_izq - k_arrastre * (estado(1) - (v + omega * via / 2.0));
+dv_der = dv_der - k_arrastre * (estado(2) - (v - omega * via / 2.0));
+
 % Servo: pulso -> ángulo objetivo (lados asimétricos)
 servo_center_us = 1500.0 + bias_us;
 servo_us        = min(max(u(3), SERVO_MIN_US), SERVO_MAX_US);
@@ -69,10 +89,6 @@ else
 end
 ddelta = (delta_obj - estado(3)) / tau_servo;
 ddelta = min(max(ddelta, -rate_steer), rate_steer);
-
-% Cinemática Ackermann (bicicleta, velocidad media del eje trasero)
-v     = (estado(1) + estado(2)) / 2.0;
-omega = (v / L) * tan(estado(3));
 
 destado = [dv_izq; dv_der; ddelta; v * cos(estado(6)); v * sin(estado(6)); omega];
 
