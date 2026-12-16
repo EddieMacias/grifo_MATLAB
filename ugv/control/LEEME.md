@@ -6,6 +6,7 @@
 | `controlador_ruedas.m` | Los dos PID de las ruedas, con la interfaz de la CPU0 (rad/s → % de PWM) |
 | `pid_direccion.m` | PID de dirección (`DIR*`): error de rumbo por el camino corto (−180..180), salida en ° de rueda |
 | `delta_a_servo.m` | Ángulo de rueda → pulso del servo, con escala distinta a cada lado (`ANGULOIZQ`, `ANGULODER`) |
+| `control_ugv.m` | El `control()` de la CPU0: referencias del guiado → PID de ruedas; δ_ref al servo |
 | `controlador_ugv.m` | Prueba de dirección completa: PID de ruedas (velocidad de avance) + PID de dirección → servo |
 | `ganancias_ugv.m` | Ganancias por defecto de la CPU0 (`PIDLKP`, `DIRKP`… de `config_cpu0.c`) |
 

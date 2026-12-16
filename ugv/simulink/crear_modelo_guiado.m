@@ -4,10 +4,18 @@ function crear_modelo_guiado()
 %   >> crear_modelo_guiado
 %   Después pulsa Run, o ejecuta simular_guiado (dibuja la misión y calcula el error).
 %
-%   GNC (controlador_auto: guiado + PID de ruedas, discreto a 100 Hz)
-%        │ u = [PWM ‰ ×2, servo µs, 0, 0, 0]         ▲
-%        ▼                                           │ ZOH 0.01 (encoders, IMU, GPS)
-%   Planta (modelo_rover) ──▶ Integrador ────────────┘
+%   El guiado y el control son dos subsistemas separados (atómicos, discretos a 100 Hz), como
+%   guia_tick() y control() en la CPU0, para generar el C de cada uno por separado:
+%
+%   Sensores ──medidas──▶ [Guiado] ──ref──▶ [Control] ──act──▶ Actuadores ──u──▶ Planta
+%      ▲                    ▲  misión, cfg     ▲  Gl, Gr, P                          │
+%      └──── ZOH 0.01 ◀──── Integrador ◀─────────────────────────────────────────────┘
+%
+%   · Guiado  (guiado_ugv.m):  medidas, WP, n_wp, cfg  → ref = [v_ref wl_ref wr_ref delta_ref
+%             psi_ref xte dist_wp kappa wp_actual completa]
+%   · Control (control_ugv.m): ref, medidas, Gl, Gr, P → act = [pwm_l pwm_r (%) servo (µs)]
+%   · Sensores (sensores_ugv.m) y Actuadores son de la simulación: en la CPU0 son la lectura de
+%     encoders, GPS e IMU y escribir_pwm().
 %   La simulación se para sola al completar la misión (o a los 120 s).
 %   Usa del workspace: P, p, Gl, Gr, WP, n_wp, cfg y x0 (los crea startup_grifo).
 
@@ -19,78 +27,91 @@ if exist(archivo, 'file'), delete(archivo); end
 rehash;
 new_system(mdl);
 
-% ------------------------------------------------------------------ Bloques
-add_block('simulink/User-Defined Functions/MATLAB Function', [mdl '/GNC'], ...
-    'Position', [300 40 440 300]);
-fijar_codigo(mdl, 'GNC', sprintf([ ...
-    'function [u, est_n, mon, fin] = gnc(x, est, WP, n_wp, cfg, Gl, Gr, P, cpv, dt)\n' ...
-    '%% Guiado y control en AUTO: ver ugv/guiado/controlador_auto.m\n' ...
-    '[pwm, servo, est_n, mon, fin] = controlador_auto(x, est, WP, n_wp, cfg, Gl, Gr, P, cpv, dt);\n' ...
+% ------------------------------------------------------------------ Guiado y Control
+subsistema(mdl, 'Guiado', {'medidas', 'WP', 'n_wp', 'cfg'}, {'ref'}, ...
+    sprintf(['function [ref, est_n] = guiado(medidas, WP, n_wp, cfg, est, dt)\n' ...
+             '%% Guiado en AUTO (persecucion pura): ver ugv/guiado/guiado_ugv.m\n' ...
+             '[ref, est_n] = guiado_ugv(medidas(3:4), medidas(5), WP, n_wp, est, cfg, dt);\n']), ...
+    '[2;0;0]', [330 60 450 160]);
+subsistema(mdl, 'Control', {'ref', 'medidas', 'Gl', 'Gr', 'P'}, {'act'}, ...
+    sprintf(['function [act, est_n] = control(ref, medidas, Gl, Gr, P, est, dt)\n' ...
+             '%% PID de las ruedas y servo: ver ugv/control/control_ugv.m\n' ...
+             '[act, est_n] = control_ugv(ref, medidas, est, Gl, Gr, P, dt);\n']), ...
+    '[0;0;0;1;0;0;0;1]', [560 60 680 180]);
+constante(mdl, 'WP',     'WP',   [230 90 270 110]);
+constante(mdl, 'n_wp',   'n_wp', [230 115 270 135]);
+constante(mdl, 'cfg',    'cfg',  [230 140 270 160]);
+constante(mdl, 'Gl',     'Gl',   [480 120 520 140]);
+constante(mdl, 'Gr',     'Gr',   [480 145 520 165]);
+constante(mdl, 'P_ctrl', 'P',    [480 170 520 190]);
+
+% ------------------------------------------------------------------ Simulación: actuadores, planta, sensores
+funcion(mdl, 'Actuadores', sprintf(['function u = actuadores(act)\n' ...
     '%% Como escribir_pwm() de la CPU0: %% -> milesimas. Sin freno y bateria nominal.\n' ...
-    'u = [pwm * 10; servo; 0; 0; 0];\n']));
-add_block('simulink/Discrete/Unit Delay', [mdl '/Estado_GNC'], 'SampleTime', '0.01', ...
-    'Position', [330 340 370 370], 'Orientation', 'left');
-ic = '[0;0;0;1;0;0;0;1;2;0;0]';
-try, set_param([mdl '/Estado_GNC'], 'InitialCondition', ic);
-catch, set_param([mdl '/Estado_GNC'], 'X0', ic); end
-constante(mdl, 'WP',     'WP',            [200 100 240 120]);
-constante(mdl, 'n_wp',   'n_wp',          [200 130 240 150]);
-constante(mdl, 'cfg',    'cfg',           [200 160 240 180]);
-constante(mdl, 'Gl',     'Gl',            [200 190 240 210]);
-constante(mdl, 'Gr',     'Gr',            [200 220 240 240]);
-constante(mdl, 'P_ctrl', 'P',             [200 250 240 270]);
-constante(mdl, 'cpv',    'p.encoder_cpv', [200 280 240 300]);
-constante(mdl, 'dt',     '0.01',          [200 310 240 330]);
-add_block('simulink/Sinks/Stop Simulation', [mdl '/Fin_mision'], 'Position', [520 280 550 300]);
-
-add_block('simulink/User-Defined Functions/MATLAB Function', [mdl '/Planta'], ...
-    'Position', [520 60 640 220]);
-fijar_codigo(mdl, 'Planta', sprintf([ ...
-    'function [destado, salida] = planta(u, estado, P)\n' ...
+    'u = [act(1:2) * 10; act(3); 0; 0; 0];\n']), [720 70 800 110]);
+funcion(mdl, 'Planta', sprintf(['function [destado, salida] = planta(u, estado, P)\n' ...
     '%% Planta del UGV: ver ugv/modelos/modelo_rover.m\n' ...
-    '[destado, salida] = modelo_rover(u, estado, P);\n']));
-add_block('simulink/Sources/Constant', [mdl '/P'], 'Value', 'P', 'Position', [450 240 490 260]);
-add_block('simulink/Continuous/Integrator', [mdl '/Integrador'], 'Position', [700 80 740 120]);
+    '[destado, salida] = modelo_rover(u, estado, P);\n']), [840 60 960 200]);
+add_block('simulink/Sources/Constant', [mdl '/P'], 'Value', 'P', 'Position', [770 210 810 230]);
+add_block('simulink/Continuous/Integrator', [mdl '/Integrador'], 'Position', [1010 80 1050 120]);
 set_param([mdl '/Integrador'], 'InitialCondition', 'x0');
-add_block('simulink/Discrete/Zero-Order Hold', [mdl '/Sensores'], 'SampleTime', '0.01', ...
-    'Position', [600 420 640 450], 'Orientation', 'left');
+add_block('simulink/Discrete/Zero-Order Hold', [mdl '/Muestreo'], 'SampleTime', '0.01', ...
+    'Position', [600 300 640 330], 'Orientation', 'left');
+funcion(mdl, 'Sensores', sprintf(['function medidas = sensores(x, P, cpv, dt)\n' ...
+    '%% Encoders, GPS e IMU: ver ugv/modelos/sensores_ugv.m\n' ...
+    'medidas = sensores_ugv(x, P, cpv, dt);\n']), [100 60 200 160]);
+constante(mdl, 'P_sens', 'P',             [20 100 60 120]);
+constante(mdl, 'cpv',    'p.encoder_cpv', [20 125 60 145]);
+constante(mdl, 'dt',     '0.01',          [20 150 60 170]);
 
+% Monitor y fin de la misión
+funcion(mdl, 'Monitor', sprintf(['function [mon, fin] = monitor(ref, medidas, x)\n' ...
+    '%% [v_ref v psi_ref psi delta_ref delta_real xte dist_wp wp_actual completa]\n' ...
+    'mon = [ref(1); medidas(6); ref(5); medidas(5); ref(4); x(3) * 180 / pi; ref(6); ref(7); ref(9); ref(10)];\n' ...
+    'fin = double(ref(10) >= 0.5 && abs(medidas(6)) < 0.02);\n']), [560 400 660 480]);
+add_block('simulink/Sinks/Stop Simulation', [mdl '/Fin_mision'], 'Position', [720 450 750 470]);
 add_block('simulink/Sinks/To Workspace', [mdl '/Salida'], 'VariableName', 'salida_sim', ...
-    'SaveFormat', 'Timeseries', 'Position', [700 170 800 200]);
+    'SaveFormat', 'Timeseries', 'Position', [1010 170 1110 200]);
 add_block('simulink/Sinks/To Workspace', [mdl '/Registro'], 'VariableName', 'gnc_sim', ...
-    'SaveFormat', 'Timeseries', 'Position', [520 330 620 360]);
+    'SaveFormat', 'Timeseries', 'Position', [720 390 820 420]);
 add_block('simulink/Signal Routing/Demux', [mdl '/MonDemux'], 'Outputs', '10', ...
-    'Position', [520 380 525 600]);
+    'Position', [720 500 725 720]);
 add_block('simulink/Signal Routing/Demux', [mdl '/SalDemux'], 'Outputs', '10', ...
-    'Position', [860 200 865 440]);
-add_block('simulink/Sinks/Scope', [mdl '/Velocidad'],          'NumInputPorts', '2', 'Position', [1040 40 1080 80]);
-add_block('simulink/Sinks/Scope', [mdl '/Rumbo'],              'NumInputPorts', '2', 'Position', [1040 110 1080 150]);
-add_block('simulink/Sinks/Scope', [mdl '/Angulo_ruedas'],      'NumInputPorts', '2', 'Position', [1040 180 1080 220]);
-add_block('simulink/Sinks/Scope', [mdl '/Error_transversal'],  'NumInputPorts', '1', 'Position', [1040 250 1080 280]);
-add_block('simulink/Sinks/XY Graph', [mdl '/Trayectoria'], 'Position', [1040 300 1080 360]);
+    'Position', [1150 200 1155 440]);
+add_block('simulink/Sinks/Scope', [mdl '/Velocidad'],         'NumInputPorts', '2', 'Position', [880 500 920 540]);
+add_block('simulink/Sinks/Scope', [mdl '/Rumbo'],             'NumInputPorts', '2', 'Position', [880 560 920 600]);
+add_block('simulink/Sinks/Scope', [mdl '/Angulo_ruedas'],     'NumInputPorts', '2', 'Position', [880 620 920 660]);
+add_block('simulink/Sinks/Scope', [mdl '/Error_transversal'], 'NumInputPorts', '1', 'Position', [880 680 920 710]);
+add_block('simulink/Sinks/XY Graph', [mdl '/Trayectoria'], 'Position', [1250 300 1290 360]);
 
 % ------------------------------------------------------------------ Conexiones
-conectar(mdl, 'Sensores/1',   'GNC/1', 'estado medido');
-conectar(mdl, 'Estado_GNC/1', 'GNC/2', 'estado GNC');
-unir(mdl, 'WP/1', 'GNC/3');
-unir(mdl, 'n_wp/1', 'GNC/4');
-unir(mdl, 'cfg/1', 'GNC/5');
-unir(mdl, 'Gl/1', 'GNC/6');
-unir(mdl, 'Gr/1', 'GNC/7');
-unir(mdl, 'P_ctrl/1', 'GNC/8');
-unir(mdl, 'cpv/1', 'GNC/9');
-unir(mdl, 'dt/1', 'GNC/10');
-conectar(mdl, 'GNC/1', 'Planta/1', 'u');
-unir(mdl,     'GNC/2', 'Estado_GNC/1');
-conectar(mdl, 'GNC/3', 'Registro/1', 'mon');
-unir(mdl,     'GNC/3', 'MonDemux/1');
-conectar(mdl, 'GNC/4', 'Fin_mision/1', 'fin');
+conectar(mdl, 'Sensores/1', 'Guiado/1', 'medidas');
+unir(mdl, 'Sensores/1', 'Control/2');
+unir(mdl, 'Sensores/1', 'Monitor/2');
+unir(mdl, 'WP/1', 'Guiado/2');
+unir(mdl, 'n_wp/1', 'Guiado/3');
+unir(mdl, 'cfg/1', 'Guiado/4');
+conectar(mdl, 'Guiado/1', 'Control/1', 'ref (guiado)');
+unir(mdl, 'Guiado/1', 'Monitor/1');
+unir(mdl, 'Gl/1', 'Control/3');
+unir(mdl, 'Gr/1', 'Control/4');
+unir(mdl, 'P_ctrl/1', 'Control/5');
+conectar(mdl, 'Control/1', 'Actuadores/1', 'act: pwm_l pwm_r servo');
+conectar(mdl, 'Actuadores/1', 'Planta/1', 'u');
 unir(mdl, 'P/1', 'Planta/3');
 conectar(mdl, 'Planta/1', 'Integrador/1', 'destado');
 conectar(mdl, 'Integrador/1', 'Planta/2', 'estado');
-unir(mdl,     'Integrador/1', 'Sensores/1');
+unir(mdl, 'Integrador/1', 'Muestreo/1');
+conectar(mdl, 'Muestreo/1', 'Sensores/1', 'estado muestreado');
+unir(mdl, 'Muestreo/1', 'Monitor/3');
+unir(mdl, 'P_sens/1', 'Sensores/2');
+unir(mdl, 'cpv/1', 'Sensores/3');
+unir(mdl, 'dt/1', 'Sensores/4');
 conectar(mdl, 'Planta/2', 'Salida/1', 'salida');
-unir(mdl,     'Planta/2', 'SalDemux/1');
+unir(mdl, 'Planta/2', 'SalDemux/1');
+conectar(mdl, 'Monitor/1', 'Registro/1', 'mon');
+unir(mdl, 'Monitor/1', 'MonDemux/1');
+conectar(mdl, 'Monitor/2', 'Fin_mision/1', 'fin');
 
 conectar(mdl, 'MonDemux/1', 'Velocidad/1', 'v_ref (m/s)');
 conectar(mdl, 'MonDemux/2', 'Velocidad/2', 'v (m/s)');
@@ -131,9 +152,44 @@ fprintf('Creado %s\n', archivo);
 end
 
 % ---------------------------------------------------------------------------------------
-function fijar_codigo(mdl, bloque, codigo)
+function subsistema(mdl, nombre, entradas, salidas, codigo, ic, pos)
+% Subsistema atómico: entradas → MATLAB Function 'f' → salidas, con su estado en un Unit Delay
+% (última entrada y última salida de 'f') y dt = 0.01 dentro.
+s = [mdl '/' nombre];
+add_block('simulink/Ports & Subsystems/Subsystem', s, 'Position', pos);
+delete_line(s, 'In1/1', 'Out1/1');
+delete_block([s '/In1']);
+delete_block([s '/Out1']);
+add_block('simulink/User-Defined Functions/MATLAB Function', [s '/f'], 'Position', [200 40 340 220]);
+fijar_codigo(s, 'f', codigo);
+ne = numel(entradas);  ns = numel(salidas);
+for i = 1:ne
+    add_block('simulink/Sources/In1', [s '/' entradas{i}], 'Position', [40 40 + 40 * i 70 54 + 40 * i]);
+    add_line(s, [entradas{i} '/1'], sprintf('f/%d', i), 'autorouting', 'on');
+end
+for i = 1:ns
+    add_block('simulink/Sinks/Out1', [s '/' salidas{i}], 'Position', [420 40 + 40 * i 450 54 + 40 * i]);
+    add_line(s, sprintf('f/%d', i), [salidas{i} '/1'], 'autorouting', 'on');
+end
+add_block('simulink/Discrete/Unit Delay', [s '/Estado'], 'SampleTime', '0.01', ...
+    'Position', [250 260 290 290], 'Orientation', 'left');
+try, set_param([s '/Estado'], 'InitialCondition', ic);
+catch, set_param([s '/Estado'], 'X0', ic); end
+add_line(s, sprintf('f/%d', ns + 1), 'Estado/1', 'autorouting', 'on');
+add_line(s, 'Estado/1', sprintf('f/%d', ne + 1), 'autorouting', 'on');
+add_block('simulink/Sources/Constant', [s '/dt'], 'Value', '0.01', 'Position', [40 300 80 320]);
+add_line(s, 'dt/1', sprintf('f/%d', ne + 2), 'autorouting', 'on');
+set_param(s, 'TreatAsAtomicUnit', 'on');
+end
+
+function funcion(mdl, nombre, codigo, pos)
+add_block('simulink/User-Defined Functions/MATLAB Function', [mdl '/' nombre], 'Position', pos);
+fijar_codigo(mdl, nombre, codigo);
+end
+
+function fijar_codigo(sistema, bloque, codigo)
 raiz = sfroot;
-b = raiz.find('-isa', 'Stateflow.EMChart', 'Path', [mdl '/' bloque]);
+b = raiz.find('-isa', 'Stateflow.EMChart', 'Path', [sistema '/' bloque]);
 b.Script = codigo;
 end
 

@@ -102,8 +102,10 @@ crear_modelo_guiado      % una vez
 simular_guiado           % misión 'cuadrado'; también mision = 'zigzag' u 'ocho'
 ```
 
-El bloque **GNC** hace lo que la CPU0 en AUTO cada 10 ms: guiado (persecución pura) →
-referencias de rueda → PID de las ruedas; el δ_ref va directo al servo. La simulación se para
+El guiado y el control son **dos subsistemas atómicos separados**, como `guia_tick()` y
+`control()` en la CPU0: **Guiado** (persecución pura → `ref`: velocidades de rueda, δ_ref, ψ_ref…)
+y **Control** (PID de las ruedas → PWM; δ_ref directo al servo). **Sensores** y **Actuadores**
+son de la simulación (en la CPU0: lectura de encoders, GPS e IMU, y `escribir_pwm()`). La simulación se para
 sola al completar la misión. Scopes: **Velocidad**, **Rumbo**, **Angulo_ruedas**,
 **Error_transversal** y **Trayectoria**. `simular_guiado` dibuja además los waypoints con su
 radio de llegada y escribe el tiempo, la distancia final y el error transversal en recta.
