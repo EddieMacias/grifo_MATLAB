@@ -108,9 +108,14 @@ El guiado y el control son **dos subsistemas atómicos separados**, como `guia_t
 `control()` en la CPU0: **Guiado** (modo, radio, misión en lat/lon, Home y WP0 → `ref`:
 velocidades de rueda, δ_ref, ψ_ref, la sombra…) y **Control** (PID de las ruedas → PWM; δ_ref
 directo al servo). **Modo** y **Radio** leen `modo_sim` y `rc_sim` (`escenario_guiado.m`).
-**Sensores** y **Actuadores** son de la simulación (en la CPU0: lectura de encoders, GPS e IMU, y
-`escribir_pwm()`); Sensores da la posición en lat/lon a partir de WP0 (`origen`). En AUTO y RTL
+**Sensores** simula lo que miden los sensores reales (`sensores_ugv.m`, errores en
+`config_sensores.m`): GPS a 5 Hz con retardo y error lento + ruido, giróscopo con sesgo y ruido,
+encoders cuantizados; `cfg_s(1) = 1` los deja perfectos. **Navegacion** (`navegacion_ugv.m`,
+`config_navegacion.m`) estima posición, rumbo y velocidad: hoy como la CPU0 (GPS directo + rumbo
+complementario); `cfg_n(1) = 0` usa la verdad, y el EKF será `cfg_n(1) = 2`. **Actuadores** es
+`escribir_pwm()`. La planta arranca en WP0 (`origen`). En AUTO y RTL
 la simulación se para sola al terminar. Scopes: **Velocidad**, **Rumbo**, **Angulo_ruedas**,
-**Error_transversal** y **Trayectoria** (en m desde WP0). `simular_guiado` dibuja además los
+**Error_transversal**, **Error_navegacion** (posición y rumbo estimados contra la verdad) y
+**Trayectoria** (en m desde WP0). `simular_guiado` dibuja además los
 waypoints con su radio, Home, la sombra que persigue (migajas cada 0,5 s) y escribe el tiempo,
 la distancia final y el error transversal.

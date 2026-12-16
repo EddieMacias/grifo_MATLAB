@@ -33,8 +33,8 @@ El guiado devuelve la sombra (`ref(12:13)`, en m desde WP0) y `simular_guiado` l
 
 - La CPU0 pasa cada tramo a metros respecto de su primer punto y toma Home del ítem 0 de la
   misión. Al exportar a C se cambiará a WP0 + Home separados, como aquí, y a `LOOKAHEADT`.
-- Fuera de esta simulación: HOLD por falta de GPS y los eventos. El rumbo es el real (sin el
-  estimador IMU + GPS).
+- Fuera de esta simulación: HOLD por falta de GPS y los eventos. La posición y el rumbo llegan
+  de `ugv/modelos/navegacion_ugv.m` (hoy, GPS directo + filtro complementario, como la CPU0).
 
 Se simula con `ugv/simulink/crear_modelo_guiado.m` y `simular_guiado`. En el modelo, el
 guiado y el control son **dos subsistemas atómicos separados** (`Guiado` → `ref` → `Control`),

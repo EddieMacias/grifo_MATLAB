@@ -16,12 +16,18 @@
 %   >> cfg(9) = 1.5;  simular_guiado             % VELCRUCERO = 1.5 m/s
 %   >> cfg(11) = 1;   simular_guiado             % diferencial electrónico encendido
 %   >> P(15) = 0.5;   simular_guiado             % más acople entre las ruedas
+%   Sensores y navegación:
+%   >> cfg_s(1) = 1;  simular_guiado             % sensores perfectos (como antes)
+%   >> cfg_s(5) = 2;  simular_guiado             % GPS peor: 2 m de error lento
+%   >> cfg_n(1) = 0;  simular_guiado             % el guiado usa la verdad (sin estimador)
 %   Para volver a los valores por defecto: startup_grifo (o clear escenario mision home_ne)
 
 mdl = 'ugv_guiado';
 if ~exist('P', 'var') || ~exist('p', 'var'), [P, p] = parametros_ugv(); end
 if ~exist('Gl', 'var') || ~exist('Gr', 'var'), [Gl, Gr] = ganancias_ugv(); end
 if ~exist('cfg', 'var') || numel(cfg) < 13, cfg = config_guiado(); end
+if ~exist('cfg_s', 'var'), cfg_s = config_sensores(); end
+if ~exist('cfg_n', 'var'), cfg_n = config_navegacion(); end
 if ~exist('mision', 'var'), mision = 'cuadrado'; end
 if ~exist('escenario', 'var'), escenario = 'auto'; end
 if ~exist('origen', 'var'), origen = []; end
@@ -35,7 +41,8 @@ x0 = zeros(6, 1);
 
 load_system(mdl);
 out = sim(mdl, 'StopTime', num2str(t_fin));
-[t, M]  = serie_a_matriz(out.gnc_sim);   % [v_ref v psi_ref psi delta_ref delta xte dist wp completa modo sombra_x sombra_y]
+[t, M]  = serie_a_matriz(out.gnc_sim);   % [v_ref v psi_ref psi delta_ref delta xte dist wp completa modo sombra_x sombra_y
+                                         %  psi_real err_pos_nav err_rumbo_nav]
 [ts, Y] = serie_a_matriz(out.salida_sim);
 
 % Misión y Home en metros respecto de WP0, para medir y dibujar
@@ -44,10 +51,36 @@ for i = 1:n_wp, W(i, :) = lla_a_ne(origen, WP(i, :))'; end
 H = lla_a_ne(origen, home)';
 rad = WP(1:n_wp, 3);  rad(rad <= 0) = cfg(10);
 rad_h = home(3);  if rad_h <= 0, rad_h = cfg(10); end
-xte = M(:, 7);  modo = M(:, 11);  termino = M(end, 10) >= 0.5;
+modo = M(:, 11);  termino = M(end, 10) >= 0.5;
+% Error transversal REAL (posición verdadera de la planta respecto del tramo que sigue el guiado)
+xte = zeros(size(t));
+P_real = interp1(ts, Y(:, 5:6), t);
+for i = 1:numel(t)
+    if modo(i) == 3 && exist('i_rtl0', 'var') && ~isempty(i_rtl0)
+        A = P_rtl0;  B = H;
+    else
+        kk = min(max(round(M(i, 9)), 2), n_wp);  A = W(kk - 1, :);  B = W(kk, :);
+    end
+    if modo(i) == 3 && (~exist('i_rtl0', 'var') || isempty(i_rtl0))
+        i_rtl0 = i;  P_rtl0 = P_real(i, :);  A = P_rtl0;  B = H;
+    end
+    d = B - A;  q = P_real(i, :) - A;
+    if norm(d) > 0.01, xte(i) = -(q(1) * d(2) - q(2) * d(1)) / norm(d); end
+end
+clear i_rtl0 P_rtl0
 
 fprintf('\nEscenario ''%s'' · misión ''%s'' · WP0 = %.6f, %.6f · VELCRUCERO %.1f m/s · LOOKAHEAD %.1f m · Δt %.1f s · diferencial %d\n', ...
     escenario, mision, origen(1), origen(2), cfg(9), cfg(8), cfg(13), cfg(11));
+nombres_nav = {'la verdad', 'GPS directo + rumbo complementario (CPU0)', 'EKF'};
+if cfg_s(1) >= 0.5
+    txt_s = 'perfectos';
+else
+    txt_s = sprintf('realistas (GPS %g Hz, %.1f m, retardo %.2f s; giróscopo %.1f °/s de sesgo)', ...
+        cfg_s(3), cfg_s(5), cfg_s(4), cfg_s(10));
+end
+fprintf('Sensores %s · navegación: %s\n', txt_s, nombres_nav{min(max(round(cfg_n(1)), 0), 2) + 1});
+fprintf('Error de la navegación: posición RMS %.2f m (máx %.2f) · rumbo RMS %.1f° (máx %.1f)\n', ...
+    sqrt(mean(M(:, 15).^2)), max(M(:, 15)), sqrt(mean(M(:, 16).^2)), max(abs(M(:, 16))));
 switch lower(escenario)
     case 'auto'
         k = M(:, 9);  recta = false(size(t));
@@ -63,9 +96,9 @@ switch lower(escenario)
             fprintf('⚠ No se completó en %.0f s (va por el waypoint %d de %d)\n', t(end), k(end) - 1, n_wp - 1);
         end
         if any(recta)
-            fprintf('Error transversal en recta: máx %.2f m · RMS %.2f m\n', max(abs(xte(recta))), sqrt(mean(xte(recta).^2)));
+            fprintf('Error transversal real en recta: máx %.2f m · RMS %.2f m\n', max(abs(xte(recta))), sqrt(mean(xte(recta).^2)));
         end
-        fprintf('Error transversal máximo (incluye las esquinas): %.2f m · RMS de todo el recorrido %.2f m\n', ...
+        fprintf('Error transversal real máximo (incluye las esquinas): %.2f m · RMS de todo el recorrido %.2f m\n', ...
             max(abs(xte)), sqrt(mean(xte.^2)));
     case 'rtl'
         i_rtl = find(modo == 3, 1);
@@ -111,5 +144,12 @@ if strcmpi(escenario, 'manual')
     ylabel('°'); xlabel('t (s)'); legend('\delta_{ref} (radio)', '\delta'); title('Ángulo de las ruedas');
 else
     plot(t, xte); grid on;
-    ylabel('m'); xlabel('t (s)'); title('Error transversal (+ = derecha)');
+    ylabel('m'); xlabel('t (s)'); title('Error transversal real (+ = derecha)');
 end
+
+figure('Name', 'Navegación', 'Color', 'w');
+subplot(2, 1, 1); plot(t, M(:, 15)); grid on;
+ylabel('m'); title('Error de la posición estimada');
+subplot(2, 1, 2); plot(t, M(:, 16)); grid on;
+ylabel('°'); xlabel('t (s)'); title('Error del rumbo estimado');
+
