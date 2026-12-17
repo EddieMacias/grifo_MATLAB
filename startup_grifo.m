@@ -28,6 +28,7 @@ addpath(fullfile(raiz, 'ugv', 'scripts'));
 addpath(fullfile(raiz, 'ugv', 'control'));
 addpath(fullfile(raiz, 'ugv', 'guiado'));
 addpath(fullfile(raiz, 'ugv', 'simulink'));
+addpath(fullfile(raiz, 'ugv', 'exportar'));
 
 [P, p] = parametros_ugv();
 u_sim  = entradas_escalones();

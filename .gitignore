@@ -9,6 +9,7 @@ slprj/
 *_grt_rtw/
 *_rtw/
 codegen/
+generado/
 *.asv
 *.autosave
 *.slx.r20*

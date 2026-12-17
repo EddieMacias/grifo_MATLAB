@@ -22,7 +22,9 @@ grifo_MATLAB/
 │   │   └── parametros_ugv.m parámetros del UGV (los mismos nombres que GRIFO, ICD 7)
 │   ├── scripts/             pruebas y medidas (prueba_modelo_rover.m)
 │   ├── simulink/            modelos .slx de la planta en lazo cerrado
-│   └── control/             PID de velocidad y de dirección → código C para la CPU0
+│   ├── control/             PID de velocidad y de dirección
+│   ├── guiado/              guiado (MANUAL, HOLD, AUTO, RTL) y misiones de ejemplo
+│   └── exportar/            exportar_c_ugv: Navegación + Guiado + Control → C para la CPU0
 ├── quad/                    cuadricóptero (futuro)
 └── datos/ejemplos/          log_ugv_ejemplo.txt (log sintético en formato $GU)
 ```
